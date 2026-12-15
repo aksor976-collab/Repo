@@ -146,11 +146,17 @@ public class MainActivity extends Activity {
             com.google.android.gms.ads.MobileAds.initialize(this, status -> {});
             preloadRealTestRewardedAd();
         } catch (Throwable ignored) {}
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
+                    this::handleBackAction);
+        }
         renderCurrentScreen();
         scanUsbDevices();
     }
 
     private final FlagshipEngines.WifiShareServer wifiServer = new FlagshipEngines.WifiShareServer();
+    private long lastBackPressMs = 0L;
 
     @Override
     protected void onDestroy() {
@@ -163,10 +169,28 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        handleBackAction();
+    }
+
+    private void handleBackAction() {
         if (!"home".equals(currentScreen)) {
             navigateTo("home");
         } else {
-            super.onBackPressed();
+            long now = System.currentTimeMillis();
+            if (now - lastBackPressMs < 2000L) {
+                finish();
+            } else {
+                lastBackPressMs = now;
+                toast(Strings.t("Çıkmak için tekrar geri basın", "Press back again to exit"));
+            }
+        }
+    }
+
+    private void copyToClipboard(String label, String text) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text));
+            toast(Strings.t("Panoya kopyalandı!", "Copied to clipboard!"));
         }
     }
 
@@ -1884,6 +1908,7 @@ public class MainActivity extends Activity {
         v.setTextSize(13);
         v.setTypeface(null, Typeface.BOLD);
         row.addView(v);
+        row.setOnClickListener(view -> copyToClipboard(label, value));
         return row;
     }
 
