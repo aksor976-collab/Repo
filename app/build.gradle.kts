@@ -5,14 +5,14 @@ plugins {
 }
 
 android {
-    namespace = "com.usbtools.app"
+    namespace = "com.deeptechtr.usbtools"
     compileSdk = 36
 
     defaultConfig {
         applicationId = "com.deeptechtr.usbtools"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

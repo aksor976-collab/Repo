@@ -1,0 +1,45 @@
+{
+  "total_count": 2,
+  "artifacts": [
+    {
+      "id": 16893815017,
+      "node_id": "MDg6QXJ0aWZhY3QxNjg5MzgxNTAxNw==",
+      "name": "USBTools-PlayStore-AAB",
+      "size_in_bytes": 5667105,
+      "url": "https://api.github.com/repos/aksor976-collab/usb-tools-pro/actions/artifacts/16893815017",
+      "archive_download_url": "https://api.github.com/repos/aksor976-collab/usb-tools-pro/actions/artifacts/16893815017/zip",
+      "expired": false,
+      "digest": "sha256:b1d986d04abdfa5c27ab1eca207365b80554130ce0632f8051f597bfecf9455f",
+      "created_at": "2026-12-15T14:42:52Z",
+      "updated_at": "2026-12-15T14:42:52Z",
+      "expires_at": "2027-03-15T14:36:44Z",
+      "workflow_run": {
+        "id": 49565014294,
+        "repository_id": 1497907775,
+        "head_repository_id": 1497907775,
+        "head_branch": "main",
+        "head_sha": "fad0745b1977d89ed910bb599d2b7e8c4e87ece1"
+      }
+    },
+    {
+      "id": 16891409406,
+      "node_id": "MDg6QXJ0aWZhY3QxNjg5MTQwOTQwNg==",
+      "name": "USBTools-Debug-APK",
+      "size_in_bytes": 20339351,
+      "url": "https://api.github.com/repos/aksor976-collab/usb-tools-pro/actions/artifacts/16891409406",
+      "archive_download_url": "https://api.github.com/repos/aksor976-collab/usb-tools-pro/actions/artifacts/16891409406/zip",
+      "expired": false,
+      "digest": "sha256:d0fc3775e11de45a7c0430e1619e6bd485bed13303002f2b314dbb87221c9844",
+      "created_at": "2026-12-15T14:42:53Z",
+      "updated_at": "2026-12-15T14:42:53Z",
+      "expires_at": "2027-03-15T14:36:44Z",
+      "workflow_run": {
+        "id": 49565014294,
+        "repository_id": 1497907775,
+        "head_repository_id": 1497907775,
+        "head_branch": "main",
+        "head_sha": "fad0745b1977d89ed910bb599d2b7e8c4e87ece1"
+      }
+    }
+  ]
+}
