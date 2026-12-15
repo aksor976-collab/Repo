@@ -16,3 +16,10 @@ target_link_libraries(
     usbtools_native
     ${log-lib}
 )
+
+# 16 KB memory page size compatibility (Android 15/16 Google Play requirement)
+target_link_options(
+    usbtools_native
+    PRIVATE
+    "-Wl,-z,max-page-size=16384"
+)

@@ -114,8 +114,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Window w = getWindow();
-        w.setStatusBarColor(BG_DARK);
-        w.setNavigationBarColor(BG_DARK);
+        if (Build.VERSION.SDK_INT < 35) {
+            w.setStatusBarColor(BG_DARK);
+            w.setNavigationBarColor(BG_DARK);
+        }
 
         usbManager = (UsbManager) getSystemService(Context.USB_SERVICE);
 
