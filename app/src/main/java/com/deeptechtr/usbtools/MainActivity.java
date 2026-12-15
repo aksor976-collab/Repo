@@ -363,6 +363,7 @@ public class MainActivity extends Activity {
             case "smart_presets": renderSmartPresets(content); break;
             case "health_score": renderHealthScore(content); break;
             case "bootable_wizard": renderBootableWizard(content); break;
+            case "web_downloader": renderWebDownloader(content); break;
             default: renderHome(content); break;
         }
     }
@@ -421,6 +422,10 @@ public class MainActivity extends Activity {
             content.addView(diagCard);
         } else {
             LinearLayout flagshipCard = buildSectionCard(Strings.t("Amiral Gemisi & Otomasyon", "Flagship & Automation"), R.drawable.ic_usb);
+            flagshipCard.addView(buildMenuItem(
+                    Strings.t("İnternet Arama & Dosya İndirici", "Web Search & File Downloader"),
+                    Strings.t("Uygulama içi tarayıcıyla ara, URL'den doğrudan ISO/IMG indir ve tüm araçlarda kullan", "Search the web in-app and download ISO/IMG files directly to use across all tools"),
+                    () -> navigateTo("web_downloader")));
             flagshipCard.addView(buildMenuItem(Strings.t("Rootless Dosya Yöneticisi", "Rootless File Browser"), Strings.t("FAT32 USB kök dizinindeki dosya ve klasörleri root olmadan listele", "Browse FAT32 USB root files & folders directly without root"), () -> navigateTo("file_browser")));
             flagshipCard.addView(buildMenuItem(Strings.t("USB-to-USB Klonlama (Hub)", "USB-to-USB Direct Clone"), Strings.t("USB Hub ile bağlı 2 USB belleği sektör-sektör birebir klonla", "Clone between 2 USB drives via OTG Hub sector-by-sector"), () -> navigateTo("usb_clone")));
             flagshipCard.addView(buildMenuItem(Strings.t("OS & Kurtarma ISO Merkezi", "OS & Recovery ISO Hub"), Strings.t("Ubuntu, Kali, Debian, GParted, Clonezilla, MemTest86, FreeDOS indir & yaz", "Download official Linux/Recovery ISOs and write to USB"), () -> navigateTo("iso_hub")));
@@ -1067,6 +1072,96 @@ public class MainActivity extends Activity {
         card.addView(buildFullButton(Strings.t("ADIM 1: ISO SEÇ VE USB'YE YAZDIR", "STEP 1: PICK ISO & WRITE TO USB"), ACCENT_GREEN, () -> navigateTo("backup_restore")));
         card.addView(spacer(8));
         card.addView(buildFullButton(Strings.t("RESMİ ISO İNDİRME MERKEZİ", "OFFICIAL ISO DOWNLOAD HUB"), BTN_DARK, () -> navigateTo("iso_hub")));
+        content.addView(card);
+    }
+
+    private void renderWebDownloader(LinearLayout content) {
+        LinearLayout card = buildSectionCard(Strings.t("İnternet Arama & Dosya İndirici", "Web Search & Direct Downloader"), R.drawable.ic_usb);
+
+        EditText queryInput = new EditText(this);
+        queryInput.setHint(Strings.t("Arama yap veya direkt indirme URL'si yapıştır (https://...)", "Search web or paste direct download URL (https://...)"));
+        queryInput.setTextColor(TEXT_PRIMARY);
+        queryInput.setHintTextColor(TEXT_SECONDARY);
+        queryInput.setBackground(roundedBgWithBorder(ITEM_DARK, BORDER_CYAN, 8));
+        queryInput.setPadding(dp(12), dp(10), dp(12), dp(10));
+        card.addView(queryInput);
+        card.addView(spacer(8));
+
+        ProgressBar dlPb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        dlPb.setMax(100);
+        TextView dlStatus = new TextView(this);
+        dlStatus.setText(Strings.t("Hazır.", "Ready."));
+        dlStatus.setTextColor(TEXT_SECONDARY);
+        dlStatus.setTextSize(12);
+
+        android.webkit.WebView webView = new android.webkit.WebView(this);
+        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDomStorageEnabled(true);
+        webView.setWebViewClient(new android.webkit.WebViewClient());
+        webView.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(360)));
+        webView.loadUrl("https://www.google.com");
+
+        card.addView(buildButtonRow(
+                new String[]{Strings.t("ARA / GİT", "SEARCH / GO"), Strings.t("DOSYAYI İNDİR", "DOWNLOAD FILE")},
+                new Runnable[]{
+                        () -> {
+                            String q = queryInput.getText().toString().trim();
+                            if (q.isEmpty()) return;
+                            if (q.startsWith("http://") || q.startsWith("https://")) webView.loadUrl(q);
+                            else webView.loadUrl("https://www.google.com/search?q=" + Uri.encode(q));
+                        },
+                        () -> {
+                            String urlStr = queryInput.getText().toString().trim();
+                            if (!urlStr.startsWith("http")) {
+                                toast(Strings.t("Geçerli bir http/https dosya linki girin.", "Enter a valid http/https file URL."));
+                                return;
+                            }
+                            dlStatus.setText(Strings.t("İndiriliyor...", "Downloading..."));
+                            executor.execute(() -> {
+                                try {
+                                    java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(urlStr).openConnection();
+                                    conn.setInstanceFollowRedirects(true);
+                                    long total = conn.getContentLengthLong();
+                                    String fileName = urlStr.substring(urlStr.lastIndexOf('/') + 1).split("\\?")[0];
+                                    if (fileName.isEmpty()) fileName = "downloaded_image.bin";
+                                    java.io.File outFile = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), fileName);
+                                    try (InputStream in = conn.getInputStream();
+                                         OutputStream out = new java.io.FileOutputStream(outFile)) {
+                                        byte[] buf = new byte[65536];
+                                        long done = 0;
+                                        int r;
+                                        while ((r = in.read(buf)) > 0) {
+                                            out.write(buf, 0, r);
+                                            done += r;
+                                            int pct = total > 0 ? (int) ((done * 100L) / total) : 50;
+                                            final long mb = done / (1024L * 1024L);
+                                            mainHandler.post(() -> {
+                                                dlPb.setProgress(pct);
+                                                dlStatus.setText("İndiriliyor: " + mb + " MB (" + pct + "%)");
+                                            });
+                                        }
+                                    }
+                                    log("Dosya indirildi: " + outFile.getAbsolutePath());
+                                    mainHandler.post(() -> {
+                                        dlPb.setProgress(100);
+                                        dlStatus.setTextColor(ACCENT_GREEN);
+                                        dlStatus.setText(Strings.t("İndirildi: ", "Downloaded: ") + outFile.getName());
+                                        toast(Strings.t("İndirme tamamlandı!", "Download complete!"));
+                                    });
+                                } catch (Exception e) {
+                                    mainHandler.post(() -> {
+                                        dlStatus.setTextColor(ACCENT_RED);
+                                        dlStatus.setText("Hata: " + e.getMessage());
+                                    });
+                                }
+                            });
+                        }
+                }));
+        card.addView(spacer(8));
+        card.addView(dlPb);
+        card.addView(dlStatus);
+        card.addView(spacer(8));
+        card.addView(webView);
         content.addView(card);
     }
 
