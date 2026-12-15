@@ -1,0 +1,12 @@
+sdk/
+apk-build/out/
+apk-build/aab-out/
+apk-build/debug.keystore
+*.jks
+*.apk
+*.aab
+*.zip
+.gradle/
+build/
+app/build/
+local.properties
