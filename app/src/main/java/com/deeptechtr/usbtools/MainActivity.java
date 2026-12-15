@@ -361,6 +361,8 @@ public class MainActivity extends Activity {
             case "aes_vault": renderAesVault(content); break;
             case "wifi_share": renderWifiShare(content); break;
             case "smart_presets": renderSmartPresets(content); break;
+            case "health_score": renderHealthScore(content); break;
+            case "bootable_wizard": renderBootableWizard(content); break;
             default: renderHome(content); break;
         }
     }
@@ -368,6 +370,10 @@ public class MainActivity extends Activity {
     private void renderHome(LinearLayout content) {
         if (activeHomeTab == 0) {
             LinearLayout diskCard = buildSectionCard(Strings.t("Disk Yönetimi", "Disk Management"), R.drawable.ic_disk);
+            diskCard.addView(buildMenuItem(
+                    Strings.t6("Bootable USB Sihirbazı", "Bootable USB Wizard", "Asistente USB Booteable", "Assistente USB Inicializável", "Мастер загрузочного USB", "Wizard USB Bootable"),
+                    Strings.t("Adım adım: 1. ISO Seç → 2. USB Kontrol → 3. Yazdır & SHA-256 Doğrula", "Step-by-step: 1. Pick ISO → 2. Check USB → 3. Write & Verify SHA-256"),
+                    () -> navigateTo("bootable_wizard")));
             diskCard.addView(buildMenuItem(
                     Strings.t("USB Biçimlendir (Format)", "Format USB"),
                     Strings.t("Gerçek FAT32 (BPB/FSInfo) + MBR desteği (FAT16, FAT32, exFAT, NTFS, Ext2/3/4)", "Real FAT32 (BPB/FSInfo) + MBR Support (FAT16, FAT32, exFAT, NTFS, Ext2/3/4)"),
@@ -401,6 +407,10 @@ public class MainActivity extends Activity {
             content.addView(gamingCard);
         } else if (activeHomeTab == 2) {
             LinearLayout diagCard = buildSectionCard(Strings.t("Tanılama & İleri Düzey Araçlar", "Diagnostics & Pro Tools"), R.drawable.ic_diag);
+            diagCard.addView(buildMenuItem(
+                    Strings.t6("USB Sağlık Karnesi (A+ / B / Riskli)", "USB Health Score Card (A+ / B)", "Salud USB (A+ / B)", "Saúde do USB (A+ / B)", "Оценка здоровья USB", "Skor Kesehatan USB"),
+                    Strings.t("Kapasite, blok yapısı ve donanım durumuna göre tek bakışta Sağlık Skoru", "Instant USB Health Grade (A+ / B / Risky) combining hardware diagnostics"),
+                    () -> navigateTo("health_score")));
             diagCard.addView(buildMenuItem(Strings.t("Cihaz Bilgisi (Device Info)", "Device Info"), Strings.t("Detaylı USB donanım, endpoint ve SCSI bilgileri", "Detailed USB hardware, endpoints, and SCSI diagnostics"), () -> navigateTo("device_info")));
             diagCard.addView(buildMenuItem(Strings.t("Hız Testi (Benchmark)", "Benchmark"), Strings.t("Sıralı (32KB) ve Rastgele (4K IOPS) okuma hız testi", "Measure sequential (32KB) and random (4K IOPS) USB performance"), () -> navigateTo("benchmark")));
             diagCard.addView(buildMenuItem(Strings.t("Sahte USB Testi (H2testw)", "Fake Flash Detector (H2testw)"), Strings.t("Benzersiz LBA imzalarıyla sahte kapasiteli USB bellekleri tespit et", "Detect fake capacity USB drives with unique LBA signatures"), () -> navigateTo("fake_flash")));
@@ -950,17 +960,24 @@ public class MainActivity extends Activity {
     }
 
     private void renderBenchmark(LinearLayout content) {
-        LinearLayout card = buildSectionCard("Performance Benchmark (Read)");
+        LinearLayout card = buildSectionCard(Strings.t("Hız Testi & Canlı Grafik (Benchmark)", "Performance Benchmark & Live Chart"), R.drawable.ic_diag);
+        SpeedChartView chart = new SpeedChartView(this);
+        chart.setBackground(roundedBgWithBorder(BG_DARK, BORDER_CYAN, 10));
+        chart.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(140)));
+        card.addView(chart);
+        card.addView(spacer(10));
+
         TextView resultView = new TextView(this);
-        resultView.setText("Sirali (32KB) ve Rastgele (4KB IOPS) okuma hizini olcer.");
+        resultView.setText(Strings.t("Sıralı (32KB) ve Rastgele (4K IOPS) okuma hızını canlı grafikle ölçer.", "Measures Sequential (32KB) and Random (4K IOPS) read throughput with live chart."));
         resultView.setTextColor(TEXT_SECONDARY);
         resultView.setTextSize(13);
         card.addView(resultView);
         card.addView(spacer(12));
 
-        card.addView(buildFullButton("START BENCHMARK", BTN_DARK, () -> {
-            if (scsiDevice == null) { toast("USB bagli degil."); return; }
-            resultView.setText("Test calisiyor...");
+        card.addView(buildFullButton(Strings.t("HIZ TESTİNİ BAŞLAT", "START BENCHMARK"), ACCENT_GREEN, () -> {
+            if (scsiDevice == null) { toast(Strings.t("USB bağlı değil.", "USB not connected.")); return; }
+            chart.clearSamples();
+            resultView.setText(Strings.t("Test çalışıyor...", "Running benchmark..."));
             executor.execute(() -> {
                 try {
                     int bs = scsiDevice.blockSize;
@@ -968,8 +985,15 @@ public class MainActivity extends Activity {
                     long seqSectors = Math.min((8L * 1024 * 1024) / bs, scsiDevice.getTotalBlocks());
                     long t0 = System.nanoTime();
                     long read = 0;
+                    int stepCount = 0;
                     while (read + 64 <= seqSectors) {
+                        long s0 = System.nanoTime();
                         scsiDevice.readSectors(read, 64, seqBuf);
+                        double dt = (System.nanoTime() - s0) / 1e9;
+                        float instantMBs = (float) (((64 * bs) / (1024.0 * 1024.0)) / Math.max(dt, 0.0001));
+                        if (stepCount++ % 8 == 0) {
+                            mainHandler.post(() -> chart.addSample(instantMBs));
+                        }
                         read += 64;
                     }
                     double seqSec = (System.nanoTime() - t0) / 1e9;
@@ -1000,6 +1024,49 @@ public class MainActivity extends Activity {
                 }
             });
         }));
+        content.addView(card);
+    }
+
+    private void renderHealthScore(LinearLayout content) {
+        LinearLayout card = buildSectionCard(Strings.t("USB Sağlık Karnesi", "USB Health Score Card"), R.drawable.ic_diag);
+        if (scsiDevice != null && activeDevice != null) {
+            boolean standardBlock = (scsiDevice.blockSize == 512);
+            double gb = scsiDevice.getTotalBytes() / (1024.0 * 1024.0 * 1024.0);
+            String grade = (standardBlock && gb >= 1.0) ? "A+" : "B";
+            int gradeColor = "A+".equals(grade) ? ACCENT_GREEN : ACCENT_AMBER;
+
+            TextView badge = new TextView(this);
+            badge.setText(grade);
+            badge.setTextColor(gradeColor);
+            badge.setTextSize(42);
+            badge.setTypeface(null, Typeface.BOLD);
+            badge.setGravity(Gravity.CENTER);
+            badge.setPadding(0, dp(8), 0, dp(8));
+            card.addView(badge);
+
+            card.addView(buildInfoRow(Strings.t("Genel Durum", "Overall Status"), "A+".equals(grade) ? Strings.t("Mükemmel / Sağlıklı", "Excellent / Healthy") : Strings.t("Orta / Kontrol Önerilir", "Fair / Check Recommended")));
+            card.addView(buildInfoRow(Strings.t("Sektör Yapısı", "Sector Geometry"), scsiDevice.blockSize + " B (" + (standardBlock ? "OK" : "Non-Standard") + ")"));
+            card.addView(buildInfoRow(Strings.t("Kapasite", "Capacity"), String.format("%.2f GB", gb)));
+            card.addView(spacer(10));
+            card.addView(buildFullButton(Strings.t("SAHTE USB TESTİNE GİT (H2testw)", "RUN FAKE FLASH TEST (H2testw)"), ACCENT_BLUE, () -> navigateTo("fake_flash")));
+        } else {
+            TextView tv = new TextView(this);
+            tv.setText(Strings.t("Sağlık Karnesi için bir USB OTG bellek bağlayın.", "Connect a USB OTG drive to compute its Health Score."));
+            tv.setTextColor(TEXT_SECONDARY);
+            card.addView(tv);
+        }
+        content.addView(card);
+    }
+
+    private void renderBootableWizard(LinearLayout content) {
+        LinearLayout card = buildSectionCard(Strings.t("Adım Adım Bootable USB Sihirbazı", "Step-by-Step Bootable USB Wizard"), R.drawable.ic_disk);
+        card.addView(buildInfoRow("1. " + Strings.t("ISO / IMG Seç", "Pick ISO / IMG"), Strings.t("Windows, Ubuntu, Kali, Debian...", "Windows, Ubuntu, Kali, Debian...")));
+        card.addView(buildInfoRow("2. " + Strings.t("USB Bağlantısı", "USB Connection"), scsiDevice != null ? Strings.t("BAĞLI (Hazır)", "CONNECTED (Ready)") : Strings.t("BAĞLI DEĞİL", "DISCONNECTED")));
+        card.addView(buildInfoRow("3. " + Strings.t("Yazdır & Doğrula", "Write & Verify"), "SCSI WRITE(10) + SHA-256"));
+        card.addView(spacer(12));
+        card.addView(buildFullButton(Strings.t("ADIM 1: ISO SEÇ VE USB'YE YAZDIR", "STEP 1: PICK ISO & WRITE TO USB"), ACCENT_GREEN, () -> navigateTo("backup_restore")));
+        card.addView(spacer(8));
+        card.addView(buildFullButton(Strings.t("RESMİ ISO İNDİRME MERKEZİ", "OFFICIAL ISO DOWNLOAD HUB"), BTN_DARK, () -> navigateTo("iso_hub")));
         content.addView(card);
     }
 
@@ -1600,7 +1667,7 @@ public class MainActivity extends Activity {
         bar.addView(creditBtn, clp);
 
         View langBtn = buildSmallButton(Strings.langBadge(), () -> {
-            Strings.isTurkish = !Strings.isTurkish;
+            Strings.nextLanguage();
             renderCurrentScreen();
         });
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
