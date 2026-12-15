@@ -141,7 +141,11 @@ public class MainActivity extends Activity {
             registerReceiver(usbReceiver, filter);
         }
 
-        log("USB Tools Pro v2.0 baslatildi.");
+        log("USB Tools Pro v1.0.0 baslatildi.");
+        try {
+            com.google.android.gms.ads.MobileAds.initialize(this, status -> {});
+            preloadRealTestRewardedAd();
+        } catch (Throwable ignored) {}
         renderCurrentScreen();
         scanUsbDevices();
     }
@@ -1682,52 +1686,63 @@ public class MainActivity extends Activity {
         return card;
     }
 
+    private com.google.android.gms.ads.rewarded.RewardedAd realRewardedAd;
+
+    private void preloadRealTestRewardedAd() {
+        com.google.android.gms.ads.AdRequest req = new com.google.android.gms.ads.AdRequest.Builder().build();
+        com.google.android.gms.ads.rewarded.RewardedAd.load(
+                this,
+                "ca-app-pub-3940256099942544/5224354917",
+                req,
+                new com.google.android.gms.ads.rewarded.RewardedAdLoadCallback() {
+                    @Override
+                    public void onAdLoaded(com.google.android.gms.ads.rewarded.RewardedAd ad) {
+                        realRewardedAd = ad;
+                        log("AdMob Test RewardedAd yuklendi.");
+                    }
+                    @Override
+                    public void onAdFailedToLoad(com.google.android.gms.ads.LoadAdError err) {
+                        realRewardedAd = null;
+                        log("AdMob RewardedAd hata: " + err.getMessage());
+                    }
+                });
+    }
+
     private View buildAdMobTestBanner() {
-        LinearLayout banner = new LinearLayout(this);
-        banner.setOrientation(LinearLayout.HORIZONTAL);
-        banner.setGravity(Gravity.CENTER_VERTICAL);
-        banner.setBackgroundColor(Color.parseColor("#181818"));
-        banner.setPadding(dp(12), dp(8), dp(12), dp(8));
-
-        TextView badge = new TextView(this);
-        badge.setText("TEST AD");
-        badge.setTextColor(TEXT_ON_LIGHT);
-        badge.setTextSize(10);
-        badge.setTypeface(null, Typeface.BOLD);
-        badge.setBackground(roundedBg(ACCENT_AMBER, 4));
-        badge.setPadding(dp(6), dp(2), dp(6), dp(2));
-        banner.addView(badge);
-
-        TextView txt = new TextView(this);
-        txt.setText("  Google AdMob Test Banner (ca-app-pub-3940256099942544/6300978111)");
-        txt.setTextColor(TEXT_SECONDARY);
-        txt.setTextSize(11);
-        banner.addView(txt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        return banner;
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setGravity(Gravity.CENTER_HORIZONTAL);
+        container.setBackgroundColor(Color.parseColor("#0B0F14"));
+        try {
+            com.google.android.gms.ads.AdView adView = new com.google.android.gms.ads.AdView(this);
+            adView.setAdSize(com.google.android.gms.ads.AdSize.BANNER);
+            adView.setAdUnitId("ca-app-pub-3940256099942544/6300978111");
+            container.addView(adView);
+            adView.loadAd(new com.google.android.gms.ads.AdRequest.Builder().build());
+        } catch (Throwable t) {
+            TextView fallback = new TextView(this);
+            fallback.setText("AdMob Test Banner loading...");
+            fallback.setTextColor(TEXT_SECONDARY);
+            fallback.setPadding(dp(8), dp(8), dp(8), dp(8));
+            container.addView(fallback);
+        }
+        return container;
     }
 
     private void showTestRewardedAdDialog() {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(Strings.t("AdMob Ödüllü Test Reklamı", "AdMob Test Rewarded Ad"))
-                .setMessage(Strings.t(
-                        "Resmi Google Test ID: ca-app-pub-3940256099942544/5224354917\n\nÖdüllü test reklamını izleyerek +5 kredi kazanmak ister misiniz?",
-                        "Official Google Test ID: ca-app-pub-3940256099942544/5224354917\n\nWatch a test rewarded ad to earn +5 credits?"))
-                .setPositiveButton(Strings.t("TEST REKLAMI İZLE (+5)", "WATCH TEST AD (+5)"), (d, w) -> {
-                    adCredits += 5;
-                    log("AdMob Test Rewarded Ad tamamlandi: +5 kredi (Toplam: " + adCredits + ")");
-                    toast(Strings.t("+5 Kredi kazanıldı!", "+5 Credits earned!"));
-                    renderCurrentScreen();
-                })
-                .setNeutralButton(Strings.t("Gizlilik Politikası", "Privacy Policy"), (d, w) ->
-                        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                .setTitle(Strings.t("Gizlilik Politikası", "Privacy Policy"))
-                                .setMessage(Strings.t(
-                                        "USB Tools Pro tüm USB işlemlerini %100 cihazınızda yerel olarak yapar. Dosyalarınız asla sunucuya gönderilmez. Reklamlar Google AdMob (Test Modu) tarafından sağlanır.",
-                                        "USB Tools Pro performs all USB operations 100% locally on your device. Your files are never uploaded. Ads are served by Google AdMob (Test Mode)."))
-                                .setPositiveButton("OK", null)
-                                .show())
-                .setNegativeButton(Strings.t("Kapat", "Close"), null)
-                .show();
+        if (realRewardedAd != null) {
+            realRewardedAd.show(this, rewardItem -> {
+                adCredits += Math.max(5, rewardItem.getAmount());
+                log("AdMob Gercek Test Odullu Reklam tamamlandi: +5 kredi");
+                toast(Strings.t("+5 Kredi kazanıldı!", "+5 Credits earned!"));
+                renderCurrentScreen();
+            });
+            realRewardedAd = null;
+            preloadRealTestRewardedAd();
+            return;
+        }
+        preloadRealTestRewardedAd();
+        toast(Strings.t("Test reklamı yükleniyor, birkaç saniye sonra tekrar dokunun...", "Loading test ad, tap again in a few seconds..."));
     }
 
     private View buildBottomNavBar() {
