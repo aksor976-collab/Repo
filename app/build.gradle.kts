@@ -10,9 +10,9 @@ android {
 
     defaultConfig {
         applicationId = "com.deeptechtr.usbtools"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 36
-        versionCode = 16
+        versionCode = 17
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -20,7 +20,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17 -O3"
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
             }
         }
     }
